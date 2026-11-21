@@ -110,7 +110,7 @@ def auto_attach_pdf(doc, method=None):
 	if isinstance(doc, str):
 		return
 
-	if doc.docstatus != 1:
+	if doc.docstatus != 1 or doc.is_return or frappe.flags.in_test or getattr(doc.flags, "ignore_permissions", False):
 		return
 
 	dt = doc.doctype
