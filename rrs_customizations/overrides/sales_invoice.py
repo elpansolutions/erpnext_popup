@@ -252,10 +252,11 @@ def get_saved_sales_invoice_qty(item_code, batch_no=None, warehouse=None, exclud
 
 	total_reserved = 0.0
 
-	# 1. Draft Sales Invoices
+	# 1. Draft Sales Invoices (only those that actually deduct stock)
 	si_conditions = [
 		"si.docstatus = 0",
 		"si.is_return = 0",
+		"si.update_stock = 1",
 		"sii.item_code = %(item_code)s"
 	]
 	si_params = {"item_code": item_code}

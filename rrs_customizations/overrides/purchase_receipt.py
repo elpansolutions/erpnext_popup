@@ -16,9 +16,10 @@ class RRSPurchaseReceipt(PurchaseReceipt):
 
 	def update_bundle_details(self, bundle_details, table_name, row, is_rejected=False, parent_details=None):
 		super().update_bundle_details(bundle_details, table_name, row, is_rejected, parent_details)
-		free_q = flt(row.get("custom_free_qty") or 0.0)
+		free_q = abs(flt(row.get("custom_free_qty") or 0.0))
 		if free_q > 0:
-			tot_qty = (flt(row.qty) + free_q) * flt(row.conversion_factor or 1.0)
+			signed_free = -free_q if (self.is_return or flt(row.qty) < 0) else free_q
+			tot_qty = (flt(row.qty) + signed_free) * flt(row.conversion_factor or 1.0)
 			bundle_details["qty"] = tot_qty
 			if bundle_details.get("batches") and row.batch_no:
 				bundle_details["batches"][row.batch_no] = tot_qty
@@ -26,9 +27,10 @@ class RRSPurchaseReceipt(PurchaseReceipt):
 	def update_stock_ledger(self, allow_negative_stock=False, via_landed_cost_voucher=False):
 		saved = {}
 		for d in self.get("items"):
-			free_q = flt(d.get("custom_free_qty") or 0.0)
+			free_q = abs(flt(d.get("custom_free_qty") or 0.0))
 			if free_q > 0:
-				tot_q = flt(d.qty) + free_q
+				signed_free = -free_q if (self.is_return or flt(d.qty) < 0) else free_q
+				tot_q = flt(d.qty) + signed_free
 				saved[d.name] = (d.qty, d.stock_qty, d.valuation_rate)
 				d.qty = tot_q
 				d.stock_qty = tot_q * flt(d.conversion_factor or 1.0)
