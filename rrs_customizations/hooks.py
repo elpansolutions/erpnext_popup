@@ -44,9 +44,9 @@ app_include_js = "/assets/rrs_customizations/js/rrs_customizations.js?v=20261022
 
 # include js in doctype views
 doctype_js = {
-	"Sales Invoice": "public/js/invoice_list_indicator.js",
-	"Purchase Invoice": "public/js/invoice_list_indicator.js",
-	"Delivery Note": "public/js/invoice_list_indicator.js",
+	"Sales Invoice": ["public/js/invoice_list_indicator.js", "public/js/autosave.js"],
+	"Purchase Invoice": ["public/js/invoice_list_indicator.js", "public/js/autosave.js"],
+	"Delivery Note": ["public/js/invoice_list_indicator.js", "public/js/autosave.js"],
 	"Purchase Receipt": "public/js/invoice_list_indicator.js",
 	"GSTR-1": "public/js/gstr_1_rrs.js",
 	"Payment Entry": "public/js/payment_entry.js",
@@ -286,3 +286,10 @@ override_doctype_class = {
 	"Purchase Receipt": "rrs_customizations.overrides.purchase_receipt.RRSPurchaseReceipt",
 	"Payment Entry": "rrs_customizations.overrides.payment_entry.RRSPaymentEntry",
 }
+
+fixtures = [
+	{
+		"dt": "Client Script",
+		"filters": [["name", "=", "Delivery Note Automatic"]],
+	}
+]
