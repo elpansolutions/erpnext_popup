@@ -412,6 +412,99 @@ def validate_sales_invoice_stock(doc, method=None):
 			frappe.throw(msg, title=_("Insufficient Stock in Saved Documents"))
 
 
+def _get_already_returned_free_qty(doctype, return_against, ref_field, ref_name, exclude_doc=None):
+	if not return_against or not ref_name:
+		return 0.0
+	child_dt = f"tab{doctype} Item"
+	parent_dt = f"tab{doctype}"
+	extra = "AND p.name != %(exclude_doc)s" if exclude_doc else ""
+	res = frappe.db.sql(
+		f"""
+		SELECT COALESCE(SUM(ABS(COALESCE(c.custom_free_qty, 0))), 0)
+		FROM `{child_dt}` c
+		INNER JOIN `{parent_dt}` p ON c.parent = p.name
+		WHERE p.docstatus = 1
+		  AND p.is_return = 1
+		  AND p.return_against = %(return_against)s
+		  AND c.`{ref_field}` = %(ref_name)s
+		  {extra}
+		""",
+		{
+			"return_against": return_against,
+			"ref_name": ref_name,
+			"exclude_doc": exclude_doc,
+		},
+	)
+	return flt(res[0][0]) if res else 0.0
+
+
+def normalize_return_quantities(doc, method=None):
+	"""
+	Ensures custom_free_qty and custom_billed_qty are negative on return documents
+	(is_return=1), adjusts remaining free qty across sequential partial returns,
+	and strips zero-qty unreturned rows on draft returns when at least one row has negative qty.
+	"""
+	if not frappe.utils.cint(doc.get("is_return")):
+		return
+
+	items = doc.get("items") or []
+	if doc.docstatus == 0 and items:
+		has_negative = any(
+			flt(it.qty) < 0 or flt(it.get("custom_free_qty") or 0.0) < 0
+			for it in items
+		)
+		if has_negative:
+			kept = [
+				it for it in items
+				if flt(it.qty) != 0 or flt(it.get("custom_free_qty") or 0.0) != 0
+			]
+			if len(kept) != len(items):
+				for idx, it in enumerate(kept):
+					it.idx = idx + 1
+				doc.items = kept
+				items = kept
+
+	ref_field = "sales_invoice_item" if doc.doctype == "Sales Invoice" else "dn_detail"
+
+	for item in items:
+		free_q = flt(item.get("custom_free_qty") or 0.0)
+		if free_q > 0:
+			if doc.get("return_against") and item.get(ref_field):
+				already_ret_free = _get_already_returned_free_qty(
+					doc.doctype,
+					doc.return_against,
+					ref_field,
+					item.get(ref_field),
+					exclude_doc=doc.name if not doc.is_new() else None,
+				)
+				rem_free = max(0.0, free_q - already_ret_free)
+				item.custom_free_qty = -rem_free
+			else:
+				item.custom_free_qty = -abs(free_q)
+
+		if hasattr(item, "custom_billed_qty"):
+			billed_q = flt(item.get("custom_billed_qty") or 0.0)
+			if billed_q > 0:
+				item.custom_billed_qty = -abs(flt(item.qty)) if flt(item.qty) < 0 else -abs(billed_q)
+
+
+@frappe.whitelist()
+def make_sales_return(source_name, target_doc=None):
+	"""
+	Wrapper around ERPNext's make_sales_return that strips already-fully-returned
+	zero-qty rows (when remaining returnable items exist) and normalizes custom_free_qty
+	/ custom_billed_qty / total_qty for partial and sequential returns.
+	"""
+	from erpnext.accounts.doctype.sales_invoice.sales_invoice import (
+		make_sales_return as _erpnext_make_sales_return,
+	)
+
+	doc = _erpnext_make_sales_return(source_name, target_doc)
+	normalize_return_quantities(doc)
+	update_doc_total_qty(doc)
+	return doc
+
+
 def update_doc_total_qty(doc, method=None):
 	"""
 	Ensures Total Quantity on Sales Invoice and Delivery Note includes both billed qty and custom_free_qty.
@@ -419,8 +512,14 @@ def update_doc_total_qty(doc, method=None):
 	if not doc.get("items"):
 		return
 
+	normalize_return_quantities(doc)
+	is_ret = frappe.utils.cint(doc.get("is_return"))
+
 	tot_qty = 0.0
 	for item in doc.get("items", []):
-		tot_qty += flt(item.qty) + flt(item.get("custom_free_qty") or 0.0)
+		free_q = flt(item.get("custom_free_qty") or 0.0)
+		if is_ret and free_q > 0:
+			free_q = -abs(free_q)
+		tot_qty += flt(item.qty) + free_q
 
 	doc.total_qty = tot_qty

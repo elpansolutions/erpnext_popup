@@ -26,7 +26,7 @@ app_license = "mit"
 
 # include js, css files in header of desk.html
 # app_include_css = "/assets/rrs_customizations/css/rrs_customizations.css"
-app_include_js = "/assets/rrs_customizations/js/rrs_customizations.js?v=20261022_3"
+app_include_js = "/assets/rrs_customizations/js/rrs_customizations.js?v=20261222_1"
 
 # include js, css files in header of web template
 # web_include_css = "/assets/rrs_customizations/css/rrs_customizations.css"
@@ -154,7 +154,9 @@ after_migrate = "rrs_customizations.setup.after_migrate"
 
 doc_events = {
 	"Sales Invoice": {
+		"before_validate": "rrs_customizations.overrides.sales_invoice.normalize_return_quantities",
 		"validate": [
+			"rrs_customizations.overrides.sales_invoice.normalize_return_quantities",
 			"rrs_customizations.overrides.sales_invoice.sync_sales_invoice_addresses",
 			"rrs_customizations.overrides.sales_invoice.validate_sales_invoice_stock",
 			"rrs_customizations.overrides.sales_invoice.update_doc_total_qty"
@@ -163,7 +165,9 @@ doc_events = {
 		"on_submit": "rrs_customizations.overrides.sales_invoice.auto_attach_pdf"
 	},
 	"Delivery Note": {
+		"before_validate": "rrs_customizations.overrides.sales_invoice.normalize_return_quantities",
 		"validate": [
+			"rrs_customizations.overrides.sales_invoice.normalize_return_quantities",
 			"rrs_customizations.overrides.sales_invoice.sync_sales_invoice_addresses",
 			"rrs_customizations.overrides.sales_invoice.validate_sales_invoice_stock",
 			"rrs_customizations.overrides.sales_invoice.update_doc_total_qty"
@@ -215,6 +219,7 @@ doc_events = {
 
 override_whitelisted_methods = {
 	"frappe.utils.print_format.download_pdf": "rrs_customizations.overrides.sales_invoice.download_pdf",
+	"erpnext.accounts.doctype.sales_invoice.sales_invoice.make_sales_return": "rrs_customizations.overrides.sales_invoice.make_sales_return",
 	"erpnext.accounts.doctype.payment_entry.payment_entry.get_outstanding_reference_documents": "rrs_customizations.overrides.payment_entry.get_outstanding_reference_documents",
 	"erpnext.accounts.doctype.payment_entry.payment_entry.get_reference_details": "rrs_customizations.overrides.payment_entry.get_reference_details",
 }

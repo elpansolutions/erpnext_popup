@@ -171,4 +171,35 @@ frappe.provide("rrs_customizations");
 	});
 })();
 
+// Quick "New <DocType>" button at the top of Sales Invoice, Delivery Note, Purchase Invoice, and Payment Entry
+(function () {
+	const quick_new_doctypes = [
+		"Sales Invoice",
+		"Delivery Note",
+		"Purchase Invoice",
+		"Payment Entry",
+	];
+
+	quick_new_doctypes.forEach(function (dt) {
+		frappe.ui.form.on(dt, {
+			refresh: function (frm) {
+				if (frm.is_new() || !frappe.model.can_create(dt)) {
+					return;
+				}
+				const label = __("New {0}", [__(dt)]);
+				if (frm.custom_buttons && frm.custom_buttons[label]) {
+					return;
+				}
+				const btn = frm.add_custom_button(label, function () {
+					frappe.new_doc(dt);
+				});
+				if (btn && btn.length) {
+					btn.prepend(frappe.utils.icon("add", "xs") + " ");
+				}
+			},
+		});
+	});
+})();
+
+
 
