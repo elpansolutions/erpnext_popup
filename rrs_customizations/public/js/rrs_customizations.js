@@ -171,7 +171,7 @@ frappe.provide("rrs_customizations");
 	});
 })();
 
-// Quick "New <DocType>" button at the top of Sales Invoice, Delivery Note, Purchase Invoice, and Payment Entry
+// Quick "New <DocType>" button at the top of Sales Invoice, Delivery Note, Purchase Invoice, and Payment Entry (Form + Print view)
 (function () {
 	const quick_new_doctypes = [
 		"Sales Invoice",
@@ -198,6 +198,55 @@ frappe.provide("rrs_customizations");
 				}
 			},
 		});
+	});
+
+	function update_print_quick_new_button() {
+		const route = frappe.get_route ? frappe.get_route() : [];
+		if (!route || route[0] !== "print") {
+			return;
+		}
+		const dt = route[1];
+		const print_wrapper = frappe.pages && frappe.pages["print"];
+		const page = print_wrapper && print_wrapper.page;
+		if (!page || !page.custom_actions || !page.menu) {
+			return;
+		}
+
+		if (page.__rrs_print_new_dt && page.__rrs_print_new_dt !== dt) {
+			page.custom_actions.find(".rrs-print-new-btn").remove();
+			page.menu.find(".rrs-print-new-menu").remove();
+			page.__rrs_print_new_dt = null;
+		}
+
+		if (!dt || !quick_new_doctypes.includes(dt) || !frappe.model.can_create(dt)) {
+			return;
+		}
+
+		if (page.__rrs_print_new_dt === dt && page.custom_actions.find(".rrs-print-new-btn").length) {
+			return;
+		}
+
+		const label = __("New {0}", [__(dt)]);
+		const btn = page.add_button(
+			label,
+			function () {
+				frappe.new_doc(dt);
+			},
+			{ icon: "add" }
+		);
+		if (btn && btn.length) {
+			btn.addClass("rrs-print-new-btn");
+		}
+		page.menu.find("li.hidden-xl").last().addClass("rrs-print-new-menu");
+		page.__rrs_print_new_dt = dt;
+	}
+
+	$(document).on("page-change", function () {
+		update_print_quick_new_button();
+	});
+
+	$(document).ready(function () {
+		update_print_quick_new_button();
 	});
 })();
 
